@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { router } from "expo-router";
 import { useAuth } from "@/contexts/AuthContext";
 import Colors from "@/constants/colors";
 
@@ -191,7 +192,7 @@ export default function LoginScreen() {
               <View style={styles.hintBox}>
                 <Ionicons name="information-circle-outline" size={16} color={C.primary} />
                 <Text style={styles.hintText}>
-                  Your password is your last name in ALL CAPS (e.g., for SANTOS, MARK ARVIN D. → use SANTOS)
+                  If you registered an account, use your custom password. If not, use your last name in ALL CAPS (e.g., SANTOS).
                 </Text>
               </View>
             )}
@@ -229,6 +230,13 @@ export default function LoginScreen() {
               Student: ID <Text style={styles.demoBold}>M001</Text> / password{" "}
               <Text style={styles.demoBold}>BACUS</Text>
             </Text>
+          </View>
+
+          <View style={styles.signupRow}>
+            <Text style={styles.signupRowText}>Don't have an account?</Text>
+            <Pressable onPress={() => router.push("/signup")}>
+              <Text style={styles.signupRowLink}>Create Account</Text>
+            </Pressable>
           </View>
 
           <View style={styles.footer}>
@@ -434,6 +442,22 @@ const styles = StyleSheet.create({
   demoBold: {
     fontFamily: "Inter_700Bold",
     color: "#92400E",
+  },
+  signupRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 6,
+  },
+  signupRowText: {
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    color: "#5A6070",
+  },
+  signupRowLink: {
+    fontSize: 14,
+    fontFamily: "Inter_700Bold",
+    color: "#0038A8",
   },
   footer: {
     alignItems: "center",
