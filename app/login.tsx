@@ -62,6 +62,14 @@ export default function LoginScreen() {
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
       >
+        <Pressable
+          style={[styles.adminIconBtn, { top: insets.top + 12 }]}
+          onPress={() => router.push("/admin-login")}
+          hitSlop={10}
+        >
+          <MaterialCommunityIcons name="shield-crown" size={20} color="rgba(255,255,255,0.55)" />
+        </Pressable>
+
         <View style={[styles.headerContent, { paddingTop: insets.top + 20 }]}>
           <View style={styles.logoRow}>
             <View style={styles.logoCircle}>
@@ -255,6 +263,14 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#F4F6FB" },
   header: {
     paddingBottom: 0,
+  },
+  adminIconBtn: {
+    position: "absolute",
+    right: 16,
+    zIndex: 10,
+    padding: 8,
+    borderRadius: 20,
+    backgroundColor: "rgba(255,255,255,0.1)",
   },
   headerContent: {
     alignItems: "center",

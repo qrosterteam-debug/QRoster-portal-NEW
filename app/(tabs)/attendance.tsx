@@ -14,8 +14,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
+import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { useAuth } from "@/contexts/AuthContext";
-import { students, Student } from "@/data/students";
+import { students } from "@/data/students";
 import Colors from "@/constants/colors";
 
 const C = Colors.light;
@@ -42,15 +43,20 @@ function formatDate(d: Date) {
 function displayDate(dateStr: string) {
   const [y, m, day] = dateStr.split("-").map(Number);
   const d = new Date(y, m - 1, day);
-  return d.toLocaleDateString("en-PH", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+  return d.toLocaleDateString("en-PH", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
 }
 
 type ViewMode = "mark" | "summary";
 
 const STATUS_CONFIG: Record<AttendanceStatus, { label: string; color: string; icon: string }> = {
-  present: { label: "P", color: C.present, icon: "checkmark-circle" },
-  late: { label: "L", color: C.late, icon: "time" },
-  absent: { label: "A", color: C.absent, icon: "close-circle" },
+  present: { label: "Present", color: C.present, icon: "checkmark-circle" },
+  late: { label: "Late", color: C.late, icon: "time" },
+  absent: { label: "Absent", color: C.absent, icon: "close-circle" },
 };
 
 function StudentAttendanceRow({
@@ -58,47 +64,51 @@ function StudentAttendanceRow({
   status,
   onPress,
 }: {
-  student: Student;
+  student: (typeof students)[0];
   status: AttendanceStatus;
   onPress: (s: AttendanceStatus) => void;
 }) {
-  const [last, ...rest] = student.name.split(",");
-  const initials = last.trim().substring(0, 2).toUpperCase();
+  const initials = student.name.split(",")[0].trim().substring(0, 2).toUpperCase();
   const avatarBg = student.gender === "male" ? "#DBEAFE" : "#FCE7F3";
   const avatarFg = student.gender === "male" ? C.male : C.female;
+  const cfg = STATUS_CONFIG[status];
 
   const cycleStatus = () => {
     const order: AttendanceStatus[] = ["present", "late", "absent"];
-    const idx = order.indexOf(status);
-    const next = order[(idx + 1) % order.length];
+    const next = order[(order.indexOf(status) + 1) % order.length];
     onPress(next);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
   return (
-    <Pressable onPress={cycleStatus} style={({ pressed }) => [styles.attRow, { opacity: pressed ? 0.85 : 1 }]}>
+    <Pressable
+      onPress={cycleStatus}
+      style={({ pressed }) => [styles.attRow, { opacity: pressed ? 0.85 : 1 }]}
+    >
       <View style={[styles.attAvatar, { backgroundColor: avatarBg }]}>
         <Text style={[styles.attAvatarText, { color: avatarFg }]}>{initials}</Text>
       </View>
       <View style={styles.attInfo}>
-        <Text style={styles.attLastName} numberOfLines={1}>{last.trim()}</Text>
+        <Text style={styles.attLastName} numberOfLines={1}>
+          {student.name.split(",")[0].trim()}
+        </Text>
         <Text style={styles.attId}>{student.studentId}</Text>
       </View>
-      <View style={[styles.statusChip, { backgroundColor: STATUS_CONFIG[status].color + "22" }]}>
-        <Ionicons
-          name={STATUS_CONFIG[status].icon as any}
-          size={16}
-          color={STATUS_CONFIG[status].color}
-        />
-        <Text style={[styles.statusChipText, { color: STATUS_CONFIG[status].color }]}>
-          {status.charAt(0).toUpperCase() + status.slice(1)}
-        </Text>
+      <View style={[styles.statusChip, { backgroundColor: cfg.color + "22" }]}>
+        <Ionicons name={cfg.icon as any} size={16} color={cfg.color} />
+        <Text style={[styles.statusChipText, { color: cfg.color }]}>{cfg.label}</Text>
       </View>
     </Pressable>
   );
 }
 
-function SummaryRow({ student, records }: { student: Student; records: AttendanceStore }) {
+function SummaryRow({
+  student,
+  records,
+}: {
+  student: (typeof students)[0];
+  records: AttendanceStore;
+}) {
   const dates = Object.keys(records);
   let present = 0, late = 0, absent = 0;
   for (const d of dates) {
@@ -107,8 +117,7 @@ function SummaryRow({ student, records }: { student: Student; records: Attendanc
     else if (s === "late") late++;
     else if (s === "absent") absent++;
   }
-  const [last] = student.name.split(",");
-  const initials = last.trim().substring(0, 2).toUpperCase();
+  const initials = student.name.split(",")[0].trim().substring(0, 2).toUpperCase();
   const avatarBg = student.gender === "male" ? "#DBEAFE" : "#FCE7F3";
   const avatarFg = student.gender === "male" ? C.male : C.female;
 
@@ -118,7 +127,9 @@ function SummaryRow({ student, records }: { student: Student; records: Attendanc
         <Text style={[styles.attAvatarText, { color: avatarFg }]}>{initials}</Text>
       </View>
       <View style={styles.attInfo}>
-        <Text style={styles.attLastName} numberOfLines={1}>{last.trim()}</Text>
+        <Text style={styles.attLastName} numberOfLines={1}>
+          {student.name.split(",")[0].trim()}
+        </Text>
         <Text style={styles.attId}>{student.studentId}</Text>
       </View>
       <View style={styles.summaryStats}>
@@ -134,6 +145,8 @@ export default function AttendanceScreen() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const isTeacher = user?.role === "teacher";
+  const isNativeTabs = isLiquidGlassAvailable();
+
   const [records, setRecords] = useState<AttendanceStore>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -143,15 +156,23 @@ export default function AttendanceScreen() {
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
 
+  const saveBarBottomPad = isNativeTabs
+    ? insets.bottom + 16
+    : Platform.select({
+        ios: insets.bottom + 65,
+        android: 72,
+        web: 100,
+        default: insets.bottom + 65,
+      }) ?? insets.bottom + 65;
+
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY).then((val) => {
       if (val) {
         const parsed: AttendanceStore = JSON.parse(val);
         setRecords(parsed);
-        const existing = parsed[selectedDate] ?? {};
         const initial: DayRecord = {};
         students.forEach((s) => {
-          initial[s.studentId] = existing[s.studentId] ?? "present";
+          initial[s.studentId] = parsed[selectedDate]?.[s.studentId] ?? "present";
         });
         setDayRecord(initial);
       } else {
@@ -170,10 +191,9 @@ export default function AttendanceScreen() {
       current.setDate(current.getDate() + delta);
       const next = formatDate(current);
       setSelectedDate(next);
-      const existing = records[next] ?? {};
       const initial: DayRecord = {};
       students.forEach((s) => {
-        initial[s.studentId] = existing[s.studentId] ?? "present";
+        initial[s.studentId] = records[next]?.[s.studentId] ?? "present";
       });
       setDayRecord(initial);
     },
@@ -211,12 +231,16 @@ export default function AttendanceScreen() {
     );
   }
 
+  const showMarkMode = isTeacher && viewMode === "mark";
+
   return (
     <View style={[styles.root, { paddingTop: topPad }]}>
       <View style={styles.topBar}>
         <View>
           <Text style={styles.topTitle}>Attendance</Text>
-          <Text style={styles.topSub}>{totalDays} day{totalDays !== 1 ? "s" : ""} recorded</Text>
+          <Text style={styles.topSub}>
+            {totalDays} day{totalDays !== 1 ? "s" : ""} recorded
+          </Text>
         </View>
         {isTeacher && (
           <View style={styles.modeToggle}>
@@ -224,19 +248,23 @@ export default function AttendanceScreen() {
               style={[styles.modeBtn, viewMode === "mark" && styles.modeBtnActive]}
               onPress={() => setViewMode("mark")}
             >
-              <Text style={[styles.modeBtnText, viewMode === "mark" && styles.modeBtnTextActive]}>Mark</Text>
+              <Text style={[styles.modeBtnText, viewMode === "mark" && styles.modeBtnTextActive]}>
+                Mark
+              </Text>
             </Pressable>
             <Pressable
               style={[styles.modeBtn, viewMode === "summary" && styles.modeBtnActive]}
               onPress={() => setViewMode("summary")}
             >
-              <Text style={[styles.modeBtnText, viewMode === "summary" && styles.modeBtnTextActive]}>Summary</Text>
+              <Text style={[styles.modeBtnText, viewMode === "summary" && styles.modeBtnTextActive]}>
+                Summary
+              </Text>
             </Pressable>
           </View>
         )}
       </View>
 
-      {(viewMode === "mark" || !isTeacher) && (
+      {showMarkMode && (
         <>
           <View style={styles.datePicker}>
             <Pressable style={styles.dateArrow} onPress={() => changeDate(-1)}>
@@ -252,27 +280,30 @@ export default function AttendanceScreen() {
 
           <View style={styles.countRow}>
             {(["present", "late", "absent"] as AttendanceStatus[]).map((s) => (
-              <View key={s} style={[styles.countChip, { backgroundColor: STATUS_CONFIG[s].color + "18" }]}>
-                <Text style={[styles.countNum, { color: STATUS_CONFIG[s].color }]}>{counts[s]}</Text>
+              <View
+                key={s}
+                style={[styles.countChip, { backgroundColor: STATUS_CONFIG[s].color + "18" }]}
+              >
+                <Text style={[styles.countNum, { color: STATUS_CONFIG[s].color }]}>
+                  {counts[s]}
+                </Text>
                 <Text style={[styles.countLabel, { color: STATUS_CONFIG[s].color }]}>
-                  {s.charAt(0).toUpperCase() + s.slice(1)}
+                  {STATUS_CONFIG[s].label}
                 </Text>
               </View>
             ))}
           </View>
 
-          {isTeacher && (
-            <View style={styles.tapHint}>
-              <Ionicons name="information-circle-outline" size={14} color="#9AA3B2" />
-              <Text style={styles.tapHintText}>Tap a student to cycle: Present → Late → Absent</Text>
-            </View>
-          )}
+          <View style={styles.tapHint}>
+            <Ionicons name="information-circle-outline" size={14} color="#9AA3B2" />
+            <Text style={styles.tapHintText}>Tap a student to cycle: Present → Late → Absent</Text>
+          </View>
         </>
       )}
 
       {viewMode === "summary" && isTeacher && (
         <View style={styles.summaryHeader}>
-          <View style={[styles.summaryHeaderCol, { width: 44 }]} />
+          <View style={{ width: 40 }} />
           <View style={styles.attInfo} />
           <View style={styles.summaryStats}>
             <Text style={[styles.summaryHeaderLabel, { color: C.present }]}>P</Text>
@@ -285,6 +316,7 @@ export default function AttendanceScreen() {
       <FlatList
         data={students}
         keyExtractor={(s) => s.studentId}
+        style={{ flex: 1 }}
         renderItem={({ item }) =>
           viewMode === "summary" && isTeacher ? (
             <SummaryRow student={item} records={records} />
@@ -298,16 +330,13 @@ export default function AttendanceScreen() {
             <SummaryRow student={item} records={records} />
           )
         }
-        contentContainerStyle={[
-          styles.list,
-          { paddingBottom: Platform.OS === "web" ? 34 + 84 : 120 },
-        ]}
+        contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
         scrollEnabled
       />
 
-      {isTeacher && viewMode === "mark" && (
-        <View style={[styles.saveBar, { paddingBottom: insets.bottom + 16 }]}>
+      {showMarkMode && (
+        <View style={[styles.saveBar, { paddingBottom: saveBarBottomPad }]}>
           <Pressable
             style={({ pressed }) => [styles.saveBtn, { opacity: pressed ? 0.88 : 1 }]}
             onPress={saveAttendance}
@@ -333,11 +362,11 @@ export default function AttendanceScreen() {
       )}
 
       {!isTeacher && (
-        <View style={[styles.studentView, { paddingBottom: insets.bottom + 16 }]}>
+        <View style={[styles.studentView, { paddingBottom: saveBarBottomPad }]}>
           <View style={styles.studentViewCard}>
             <Ionicons name="eye-outline" size={16} color={C.primary} />
             <Text style={styles.studentViewText}>
-              Viewing attendance summary. Only your teacher can mark attendance.
+              Read-only view. Only your teacher can mark attendance.
             </Text>
           </View>
         </View>
@@ -364,11 +393,7 @@ const styles = StyleSheet.create({
     padding: 3,
     gap: 2,
   },
-  modeBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
+  modeBtn: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 8 },
   modeBtnActive: { backgroundColor: "#fff" },
   modeBtnText: { fontSize: 13, fontFamily: "Inter_600SemiBold", color: "#5A6070" },
   modeBtnTextActive: { color: C.primary },
@@ -383,10 +408,7 @@ const styles = StyleSheet.create({
     borderColor: "#E0E6F0",
     overflow: "hidden",
   },
-  dateArrow: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
+  dateArrow: { paddingHorizontal: 14, paddingVertical: 12 },
   dateCenter: { flex: 1, alignItems: "center" },
   dateText: {
     fontSize: 13,
@@ -415,11 +437,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     marginBottom: 8,
   },
-  tapHintText: {
-    fontSize: 12,
-    fontFamily: "Inter_400Regular",
-    color: "#9AA3B2",
-  },
+  tapHintText: { fontSize: 12, fontFamily: "Inter_400Regular", color: "#9AA3B2" },
   summaryHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -427,14 +445,13 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
     gap: 12,
   },
-  summaryHeaderCol: {},
   summaryHeaderLabel: {
     fontSize: 13,
     fontFamily: "Inter_700Bold",
     width: 28,
     textAlign: "center",
   },
-  list: { paddingHorizontal: 16, gap: 8 },
+  list: { paddingHorizontal: 16, gap: 8, paddingBottom: 12 },
   attRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -482,27 +499,15 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   summaryStats: { flexDirection: "row", gap: 4 },
-  summaryNum: {
-    fontSize: 14,
-    fontFamily: "Inter_700Bold",
-    width: 28,
-    textAlign: "center",
-  },
+  summaryNum: { fontSize: 14, fontFamily: "Inter_700Bold", width: 28, textAlign: "center" },
   saveBar: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
     paddingHorizontal: 16,
     paddingTop: 12,
     backgroundColor: "#F4F6FB",
     borderTopWidth: 1,
     borderTopColor: "#E0E6F0",
   },
-  saveBtn: {
-    borderRadius: 14,
-    overflow: "hidden",
-  },
+  saveBtn: { borderRadius: 14, overflow: "hidden" },
   saveBtnGrad: {
     flexDirection: "row",
     alignItems: "center",
@@ -510,16 +515,8 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 16,
   },
-  saveBtnText: {
-    fontSize: 16,
-    fontFamily: "Inter_700Bold",
-    color: "#fff",
-  },
+  saveBtnText: { fontSize: 16, fontFamily: "Inter_700Bold", color: "#fff" },
   studentView: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
     paddingHorizontal: 16,
     paddingTop: 12,
     backgroundColor: "#F4F6FB",

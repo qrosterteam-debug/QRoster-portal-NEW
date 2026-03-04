@@ -24,10 +24,15 @@ function RootLayoutNav() {
   useEffect(() => {
     if (isLoading) return;
     const inTabs = segments[0] === "(tabs)";
-    if (!user && inTabs) {
-      router.replace("/login");
-    } else if (user && !inTabs) {
-      router.replace("/(tabs)");
+    const inAdmin = segments[0] === "admin";
+    const inAdminLogin = segments[0] === "admin-login";
+
+    if (!user) {
+      if (inTabs || inAdmin) router.replace("/login");
+    } else if (user.role === "admin") {
+      if (!inAdmin) router.replace("/admin");
+    } else {
+      if (!inTabs) router.replace("/(tabs)");
     }
   }, [user, isLoading, segments]);
 
@@ -35,6 +40,8 @@ function RootLayoutNav() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="login" options={{ headerShown: false }} />
       <Stack.Screen name="signup" options={{ headerShown: false }} />
+      <Stack.Screen name="admin-login" options={{ headerShown: false, presentation: "modal" }} />
+      <Stack.Screen name="admin" options={{ headerShown: false }} />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
     </Stack>
   );
